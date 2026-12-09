@@ -23,6 +23,10 @@ export const config = {
     "maxDaemonRequestCount": parseInt(process.env.MAX_DAEMON_REQUEST_COUNT || "", 10) || 1000,
     "trade_api_url": process.env.TRADE_API_URL || "",
     "matrix_api_url": process.env.MATRIX_API_URL || "",
+    // Empty disables ZMQ. When set (e.g. tcp://127.0.0.1:19113), explorer
+    // wakes block/mempool sync from pdcd PUB and uses a slower HTTP reconcile.
+    "zmq_pub_endpoint": (process.env.ZMQ_PUB_ENDPOINT || "").trim(),
+    "zmq_reconcile_ms": parseInt(process.env.ZMQ_RECONCILE_MS || "", 10) || 60_000,
 }
 
 export function nativeCoinAsset() {

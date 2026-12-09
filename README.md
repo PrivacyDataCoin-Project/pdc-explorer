@@ -72,6 +72,17 @@ Open `http://127.0.0.1:3000`.
 
 PDC/ETH spot prices come from Trade/oracle `GET {TRADE_API_URL}/prices/usd` (never MEXC). Asset whitelist, trade, and Matrix URLs are optional and are not called when empty.
 
+## ZeroMQ (optional, with PDC `dev` daemon)
+
+When `pdcd` is built with `-DENABLE_ZMQ=ON` and started with `--zmq-pub tcp://127.0.0.1:19113`, set:
+
+```bash
+ZMQ_PUB_ENDPOINT=tcp://127.0.0.1:19113
+ZMQ_RECONCILE_MS=60000
+```
+
+The explorer subscribes to `json-minimal-chain_main` and `json-minimal-txpool_add`, wakes block/mempool sync on events, and keeps HTTP `get_info` as a slower reconcile (PUB is best-effort). Leave `ZMQ_PUB_ENDPOINT` empty to keep the previous 10s poll-only mode.
+
 ## Mempool (transaction pool) notes
 
 The home-page **Transaction Pool** is synced from the daemon into Postgres (`pool` table) and pushed over the socket.

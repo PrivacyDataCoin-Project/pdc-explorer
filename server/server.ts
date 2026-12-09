@@ -32,6 +32,7 @@ import { syncHistoricalPrice, syncLatestPrice } from "./services/pdcPrice.servic
 import PdcPrice from "./schemes/PdcPrice";
 import cron from "node-cron";
 import syncService from "./services/sync.service.ts";
+import { startZmqDaemonSubscriber } from "./services/zmqDaemon.service";
 import {
     blocksLimit,
     burnedPdcFromAtomic,
@@ -2310,8 +2311,11 @@ async function waitForDb() {
                     await emitSocketInfo();
                 }
 
-                // Pause for 10 seconds
-                await pause(10000);
+                // With ZMQ PUB, HTTP polling is a slower safety reconcile.
+                const reconcileMs = config.zmq_pub_endpoint
+                    ? config.zmq_reconcile_ms
+                    : 10_000;
+                await pause(reconcileMs);
                 return getInfoTimer();
 
             } catch (error) {
@@ -2332,6 +2336,52 @@ async function waitForDb() {
         return new Promise((resolve) => setTimeout(resolve, ms));
     };
 
+    /** One-shot wake from ZMQ PUB (or manual): refresh tip and sync if needed. */
+    const reconcileFromZmqChain = async () => {
+        try {
+            const response = await get_info();
+            const result = response.data?.result;
+            if (!result?.height) return;
+
+            const databaseHeight = await Block.max("height") || 0;
+            setBlockInfo({
+                ...result,
+                database_height: databaseHeight,
+            });
+            setState({
+                ...state,
+                countAliasesServer: result.alias_count,
+                countAltBlocksServer: result.alt_blocks_count,
+                countTrPoolServer: result.tx_pool_size,
+                explorer_status: "online",
+                daemon_version: readDaemonVersion(response.data) ?? state.daemon_version,
+            });
+
+            const tip = Number(result.height) || 0;
+            if (lastBlock.height !== tip - 1 && !state.now_blocks_sync) {
+                log(`[zmq] chain wake: sync blocks db=${lastBlock.height} tip=${tip}`);
+                setState({
+                    ...state,
+                    now_blocks_sync: true,
+                });
+                await syncBlocks();
+            }
+            await emitSocketInfo();
+        } catch (error) {
+            log(`[zmq] chain wake ERROR: ${error instanceof Error ? error.message : String(error)}`);
+        }
+    };
+
+    const reconcileFromZmqTxPool = async () => {
+        try {
+            if (state.statusSyncPool) return;
+            log("[zmq] txpool wake: sync pool");
+            await syncPool();
+            io.emit("get_transaction_pool_info", JSON.stringify(await getTxPoolDetails(0)));
+        } catch (error) {
+            log(`[zmq] txpool wake ERROR: ${error instanceof Error ? error.message : String(error)}`);
+        }
+    };
 
     const start = async () => {
         try {
@@ -2368,6 +2418,16 @@ async function waitForDb() {
                 ...state,
                 countAltBlocksDB: altBlockCountResult
             })
+
+            if (config.zmq_pub_endpoint) {
+                await startZmqDaemonSubscriber(config.zmq_pub_endpoint, {
+                    onChain: reconcileFromZmqChain,
+                    onTxPool: reconcileFromZmqTxPool,
+                });
+                log(`[zmq] enabled; HTTP reconcile every ${config.zmq_reconcile_ms}ms`);
+            } else {
+                log("[zmq] disabled; HTTP poll every 10s");
+            }
 
             // Call the getInfoTimer function
             getInfoTimer();
