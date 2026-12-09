@@ -79,6 +79,38 @@ class Utils {
         }
     }
 
+    /**
+     * pdcd get_info.height is blockchain size (next height). Tip block is height - 1.
+     */
+    static tipHeightFromInfo(info: { height?: number | string | null } | null | undefined): number {
+        const height = Number(info?.height);
+        if (!Number.isFinite(height) || height <= 0) return 0;
+        return Math.max(0, Math.floor(height) - 1);
+    }
+
+    /** Inclusive start height for a page of blocks ending at tipHeight. */
+    static blockPageStart(tipHeight: number, page: number, items: number): number {
+        const safeItems = Math.max(1, items | 0);
+        const safePage = Math.max(1, page | 0);
+        return Math.max(0, tipHeight - safeItems * safePage + 1);
+    }
+
+    static parseBlockSizeBytes(raw: unknown): number {
+        if (typeof raw === "number" && Number.isFinite(raw)) return Math.max(0, raw);
+        if (typeof raw === "string" && raw.trim() !== "") {
+            const parsed = Number(raw);
+            if (Number.isFinite(parsed)) return Math.max(0, parsed);
+        }
+        return 0;
+    }
+
+    static formatByteSize(bytes: number): string {
+        const value = Number.isFinite(bytes) ? Math.max(0, bytes) : 0;
+        if (value < 1024) return `${Math.round(value)} B`;
+        if (value < 1024 * 1024) return `${(value / 1024).toFixed(2)} kB`;
+        return `${(value / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
     static transformToBlocks(result: any, reverse: boolean = false, hashField: boolean = false): Block[] {
         if (result.sucess === false) return [];
         if (!(result instanceof Array)) return [];
@@ -95,12 +127,16 @@ class Utils {
                 }
             }
             const actual = unixSeconds(e.actual_timestamp);
+            // Prefer per-block payload size. Do not use cumulative chain metrics.
+            const size = Utils.parseBlockSizeBytes(
+                e.total_txs_size ?? e.block_tself_size ?? e.size
+            );
             return {
                 height: e.height,
                 type: isPosType(e.type) ? "PoS" : "PoW",
                 timestamp: unixSeconds(e.timestamp),
                 actualTimestamp: Number.isFinite(actual) ? actual : undefined,
-                size: e.total_txs_size ?? e.block_cumulative_size ?? e.size,
+                size,
                 transactions: txCount,
                 hash: !hashField ? e.tx_id : e.hash
             } as Block;

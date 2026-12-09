@@ -63,12 +63,11 @@ export async function getMainPageProps() {
 
     try {
         if (info) {
-            const { height, database_height } = info;
             const { itemsInPage, page } = latestBlocksInitState;
+            const tipHeight = Utils.tipHeightFromInfo(info);
+            const start = Utils.blockPageStart(tipHeight, page, itemsInPage);
 
-            const heightToRequest = database_height > 0 ? Math.min(height, database_height) : height;
-
-            const response = await Fetch.getBlockDetails(heightToRequest - itemsInPage * page, itemsInPage);
+            const response = await Fetch.getBlockDetails(start, itemsInPage);
 
             if (response.success !== false && response instanceof Array) {
                 latestBlocks = Utils.transformToBlocks(response, true);              

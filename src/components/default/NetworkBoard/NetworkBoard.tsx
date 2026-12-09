@@ -31,8 +31,7 @@ function formatDuration(seconds: number) {
 }
 
 function formatSize(bytes: number) {
-    if (bytes < 1024) return `${Math.round(bytes)} B`;
-    return `${(bytes / 1024).toFixed(2)} kB`;
+    return Utils.formatByteSize(bytes);
 }
 
 function Donut({ value, color, caption }: { value: number | null; color: string; caption: string }) {
@@ -117,8 +116,9 @@ function NetworkBoard({
 
         async function loadBlocks() {
             if (!info?.height) return;
-            const heightToRequest = Math.min(info.height, info.database_height || info.height);
-            const result = await Fetch.getBlockDetails(Math.max(heightToRequest - 10, 0), 10);
+            const tipHeight = Utils.tipHeightFromInfo(info);
+            const start = Utils.blockPageStart(tipHeight, 1, 10);
+            const result = await Fetch.getBlockDetails(start, 10);
             if (stopped || result.success === false || !(result instanceof Array)) return;
             setBlocks(Utils.transformToBlocks(result, true));
         }
@@ -163,7 +163,8 @@ function NetworkBoard({
     const sorted = [...blocks].sort((left, right) => left.height - right.height);
     const gaps = sorted.slice(1).map((block, index) => block.timestamp - sorted[index].timestamp).filter((gap) => gap > 0);
     const avgGap = average(gaps);
-    const avgSize = average(blocks.map((block) => block.size).filter((size) => size > 0));
+    // Include empty blocks (0 B), matching Zano-style per-block sizes in bytes.
+    const avgSize = average(blocks.map((block) => Number(block.size) || 0));
     const posBlocks = blocks.filter((block) => block.type === "PoS").length;
     const posShare = blocks.length ? (posBlocks / blocks.length) * 100 : null;
     const stakedShare = readPercent(visibilityInfo?.percentage);

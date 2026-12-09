@@ -23,9 +23,7 @@ export const latestBlocksInitState = {
 }
 
 function formatSize(bytes: number) {
-    if (!bytes) return "0 B";
-    if (bytes < 1024) return `${bytes} B`;
-    return `${(bytes / 1024).toFixed(2)} kB`;
+    return Utils.formatByteSize(bytes);
 }
 
 function formatAge(timestamp: number, now: number) {
@@ -81,19 +79,19 @@ function LatestBlocks({
 
     useEffect(() => {
         if (!info) return;
-        const { height } = info;
+        const tipHeight = Utils.tipHeightFromInfo(info);
         const itemsParsed = parseInt(itemsOnPage || "0", 10);
 
         function onGoToBlockEnter() {
             if (!goToBlock || !itemsOnPage) return;
             const goToHeight = parseInt(goToBlock || "0", 10);
-            if (goToHeight > height - 1) return;
-            const offset = height - goToHeight;
+            if (goToHeight > tipHeight) return;
+            const offset = tipHeight - goToHeight + 1;
             const newPage = Math.ceil(offset / itemsParsed);
             setPage(newPage.toString());
         }
 
-        setPagesAmount(Math.ceil((height - 1) / itemsParsed));
+        setPagesAmount(Math.max(1, Math.ceil((tipHeight + 1) / Math.max(1, itemsParsed))));
 
         onGoToBlockEnter();
     }, [goToBlock, info, itemsOnPage]);
@@ -111,10 +109,9 @@ function LatestBlocks({
 
                 setHeaderStatus(<>Scanning new transactions...</>);
                 await new Promise(resolve => setTimeout(resolve, 1000));
-                const { height, database_height } = info;
-
-                const heightToRequest = database_height > 0 ? Math.min(height, database_height) : height;
-                const result = await Fetch.getBlockDetails(heightToRequest - items * pageNumber, items);
+                const tipHeight = Utils.tipHeightFromInfo(info);
+                const start = Utils.blockPageStart(tipHeight, pageNumber, items);
+                const result = await Fetch.getBlockDetails(start, items);
                 if (result.success === false || !(result instanceof Array)) return;
 
                 const transformed = Utils.transformToBlocks(result, true);
@@ -161,7 +158,7 @@ function LatestBlocks({
             </p>,
             Utils.formatTimestampUTC(e.timestamp),
             <span suppressHydrationWarning>{Utils.timeElapsedString(e.timestamp)}</span>,
-            `${e.size} bytes`,
+            Utils.formatByteSize(Number(e.size) || 0),
             e.transactions?.toString() || "0",
             <AliasText href={hashLink}>
                 <MatrixText

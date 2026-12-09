@@ -15,6 +15,21 @@ interface getBlocksDetailsParams {
     count: number;
 }
 
+function mapDaemonBlockDetails(block: any) {
+    const isProofOfStake = String(block.type) === "0";
+    const txCount = block.tr_count ?? (Array.isArray(block.transactions_details) ? block.transactions_details.length : 0);
+    return {
+        height: block.height,
+        timestamp: isProofOfStake ? block.actual_timestamp : block.timestamp,
+        total_txs_size: block.total_txs_size,
+        block_tself_size: block.block_tself_size,
+        block_cumulative_size: block.block_cumulative_size,
+        tr_count: txCount,
+        tx_id: block.id,
+        type: String(block.type),
+    };
+}
+
 export async function getBlocksDetails(params: getBlocksDetailsParams) {
     const { start, count } = params;
 
@@ -48,36 +63,42 @@ export async function getBlocksDetails(params: getBlocksDetailsParams) {
         ],
         where: {
             height: {
-                [Op.gte]: start
+                [Op.gte]: start,
+                [Op.lt]: start + count,
             }
         },
         order: [['height', 'ASC']],
         limit: count
     });
 
-    if (result.length > 0) return result.map(e => e.toJSON());
-
-    try {
-        const response = await get_blocks_details(start, count);
-        const blocks = response.data?.result?.blocks;
-        if (!Array.isArray(blocks)) return [];
-
-        return blocks.map((block) => {
-            const isProofOfStake = String(block.type) === "0";
-            const txCount = block.tr_count ?? (Array.isArray(block.transactions_details) ? block.transactions_details.length : 0);
-            return {
-                height: block.height,
-                timestamp: isProofOfStake ? block.actual_timestamp : block.timestamp,
-                total_txs_size: block.total_txs_size,
-                tr_count: txCount,
-                tx_id: block.id,
-                type: String(block.type),
-            };
-        });
-    } catch (error) {
-        log(`getBlocksDetails daemon fallback failed: ${error instanceof Error ? error.message : String(error)}`);
-        return [];
+    const byHeight = new Map<number, Record<string, unknown>>();
+    for (const row of result) {
+        const json = row.toJSON() as { height?: number };
+        if (json.height == null) continue;
+        byHeight.set(Number(json.height), json as Record<string, unknown>);
     }
+
+    // Live tip can be ahead of the indexer. Fill gaps from the daemon so the
+    // stream can show the chain tip instead of stopping at database_height.
+    if (byHeight.size < count) {
+        try {
+            const response = await get_blocks_details(start, count);
+            const blocks = response.data?.result?.blocks;
+            if (Array.isArray(blocks)) {
+                for (const block of blocks) {
+                    const height = Number(block.height);
+                    if (!Number.isFinite(height) || byHeight.has(height)) continue;
+                    byHeight.set(height, mapDaemonBlockDetails(block));
+                }
+            }
+        } catch (error) {
+            log(`getBlocksDetails daemon fallback failed: ${error instanceof Error ? error.message : String(error)}`);
+        }
+    }
+
+    return [...byHeight.values()]
+        .sort((left, right) => Number(left.height) - Number(right.height))
+        .slice(0, count);
 }
 
 export async function getVisibilityInfo() {

@@ -64,11 +64,13 @@ function StatsPanel(props: { visibilityInfo?: VisibilityInfo | null, fetchedInfo
         };
     }, []);
 
-    const chainHeight = info?.height || 0;
+    // get_info.height is blockchain size; the live tip block is height - 1.
+    const tipHeight = Utils.tipHeightFromInfo(info);
     const indexedHeight = info?.database_height || 0;
-    const infoHeight = info ? (Utils.formatNumber(chainHeight, 0) || "...") : "...";
-    const heightHint = indexedHeight > 0 && chainHeight > indexedHeight
-        ? `Indexed ${Utils.formatNumber(indexedHeight, 0)} of ${Utils.formatNumber(chainHeight, 0)}`
+    const infoHeight = tipHeight > 0 ? (Utils.formatNumber(tipHeight, 0) || "...") : "...";
+    const indexerLag = tipHeight > 0 && indexedHeight > 0 ? Math.max(0, tipHeight - indexedHeight) : 0;
+    const heightHint = indexerLag > 0
+        ? `Indexed ${Utils.formatNumber(indexedHeight, 0)} · ${Utils.formatNumber(indexerLag, 0)} behind`
         : `Next target about ${NETWORK.targetSeconds}s`;
     const posDiff = Utils.toShiftedNumber(info?.pos_difficulty, 0, 0) || "...";
     const powDiff = Utils.formatNumber(info?.pow_difficulty, 0) || "...";
