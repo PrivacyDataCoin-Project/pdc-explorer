@@ -595,15 +595,18 @@ async function waitForDb() {
 
         } else if (chart === 'hashRate') {
             console.time('hashRate');
+            // Hybrid PoW/PoS: PoW blocks are only a share of the 60s target cadence.
+            // Hourly hashrate = total PoW work in the bucket / 3600s (not avg(diff)/60,
+            // which assumes every PoW block spans a full 60s of wall time).
             const result = await Chart.findAll({
                 attributes: [
                     [
                         literal('"actual_timestamp" - ("actual_timestamp" % 3600)'),
                         'at',
                     ],
-                    [fn('avg', literal('("difficulty"::REAL / 60.0)')), 'd120'],
-                    [fn('avg', literal('("difficulty"::REAL / 60.0)')), 'h100'],
-                    [fn('avg', literal('("difficulty"::REAL / 60.0)')), 'h400'],
+                    [fn('sum', literal('("difficulty"::REAL / 3600.0)')), 'd120'],
+                    [fn('sum', literal('("difficulty"::REAL / 3600.0)')), 'h100'],
+                    [fn('sum', literal('("difficulty"::REAL / 3600.0)')), 'h400'],
                 ],
                 group: ['at'],
                 where: {

@@ -76,6 +76,12 @@ function Charts() {
         const series = chartsSeries[requestTitle]?.[0];
         const point = series?.[series.length - 1];
         if (!point || !Number.isFinite(point.y)) return "—";
+        if (requestTitle === "hash-rate") {
+            return Utils.formatHashRate(point.y);
+        }
+        if (requestTitle === "avg-block-size") {
+            return Utils.formatByteSize(point.y);
+        }
         const abs = Math.abs(point.y);
         if (abs >= 1e15) return `${(point.y / 1e15).toFixed(2)} P`;
         if (abs >= 1e12) return `${(point.y / 1e12).toFixed(2)} T`;

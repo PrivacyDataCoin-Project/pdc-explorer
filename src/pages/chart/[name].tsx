@@ -21,8 +21,8 @@ function ChartPage() {
     const chartsInfo: { [key: string]: ChartInfo } = {
         "avg-block-size": {
             title: "Average Block Size",
-            yAxisTitle: "MB",
-            seriesTitle: "MB"
+            yAxisTitle: "Bytes",
+            seriesTitle: "Bytes"
         },
         "avg-trans-per-block": {
             title: "Average Number Of Transactions Per Block",
