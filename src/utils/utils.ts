@@ -111,6 +111,23 @@ class Utils {
         return `${(value / (1024 * 1024)).toFixed(2)} MB`;
     }
 
+    /**
+     * Format H/s with SI-ish pool-style units (H, KH, MH, GH, …), same thresholds as
+     * cryptonote-nodejs-pool getReadableHashRateString (divide by 1000).
+     */
+    static formatHashRate(hashesPerSecond: number | string | undefined | null, perSecond = true): string {
+        let value = typeof hashesPerSecond === "string" ? Number(hashesPerSecond) : Number(hashesPerSecond);
+        if (!Number.isFinite(value) || value < 0) value = 0;
+        const units = [" H", " KH", " MH", " GH", " TH", " PH", " EH"];
+        let unit = 0;
+        while (value > 1000 && unit < units.length - 1) {
+            value /= 1000;
+            unit += 1;
+        }
+        const suffix = perSecond ? "/s" : "";
+        return `${value.toFixed(2)}${units[unit]}${suffix}`;
+    }
+
     static transformToBlocks(result: any, reverse: boolean = false, hashField: boolean = false): Block[] {
         if (result.sucess === false) return [];
         if (!(result instanceof Array)) return [];

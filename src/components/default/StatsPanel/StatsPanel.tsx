@@ -2,16 +2,14 @@ import Info from "../../../interfaces/state/Info";
 import VisibilityInfo from "../../../interfaces/state/VisibilityInfo";
 import Utils from "../../../utils/utils";
 import styles from "./StatsPanel.module.scss";
-import { useState, useEffect, useContext } from "react";
+import { useState, useEffect } from "react";
 import { socket } from "../../../utils/socket";
-import { Store } from "@/store/store-reducer";
 import { NETWORK } from "@/config/network";
 import Fetch from "@/utils/methods";
 import { formatMarketHint } from "@/utils/marketPrice";
 import MatrixText from "@/components/UI/MatrixText/MatrixText";
 
 function StatsPanel(props: { visibilityInfo?: VisibilityInfo | null, fetchedInfo: Info | null, noStats?: boolean }) {
-    const { state } = useContext(Store);
     const { visibilityInfo, fetchedInfo } = props;
 
     const [info, setInfo] = useState<Info | null>(fetchedInfo);
@@ -79,7 +77,10 @@ function StatsPanel(props: { visibilityInfo?: VisibilityInfo | null, fetchedInfo
         ? Utils.formatNumber(visibilityInfo.pos_value, 0)
         : "...";
     const coinsEmitted = Utils.toShiftedNumber(info?.total_coins, 12) || "...";
-    const hashrate = Utils.toShiftedNumber(info?.current_network_hashrate_350, state.netMode === "TEST" ? 0 : 6, 3) || "...";
+    // Daemon reports H/s over ~350 PoW blocks; scale units like the pool UI (KH/MH/GH).
+    const hashrate = info
+        ? Utils.formatHashRate(info.current_network_hashrate_350)
+        : "...";
     const stakedHint = visibilityInfo?.percentage
         ? `${visibilityInfo.percentage}% staked est.`
         : "No premine";
@@ -93,7 +94,7 @@ function StatsPanel(props: { visibilityInfo?: VisibilityInfo | null, fetchedInfo
         },
         {
             label: "PoW hash rate",
-            value: info ? `${hashrate} MH/s` : "...",
+            value: hashrate,
             hint: `PoS pace ${posValue} blocks/day`,
             tone: "green",
         },
