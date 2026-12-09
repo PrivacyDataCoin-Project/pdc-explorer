@@ -21,7 +21,8 @@ const EXPLORER_LINKS = [
     { href: "/assets", label: "Assets", icon: "asset" },
     { href: "/bridge-pdcx", label: "Bridge PDCx", icon: "pdcx" },
     { href: "/bridge", label: "Bridge BTCX", icon: "btcx" },
-    { href: "/bridge-arqx", label: "Bridge ARQX", icon: "arq" },
+    // ARQX bridge UI temporarily disabled (nav + page stub); restore when ready.
+    // { href: "/bridge-arqx", label: "Bridge ARQX", icon: "arq" },
     { href: "/charts", label: "Charts", icon: "chart" },
     { href: "/pdc_api", label: "API", icon: "api" },
 ];
