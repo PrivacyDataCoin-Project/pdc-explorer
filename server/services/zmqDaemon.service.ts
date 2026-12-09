@@ -9,6 +9,20 @@ export interface ParsedZmqFrame {
     payload: string;
 }
 
+export interface ChainMainHint {
+    firstHeight: number;
+    /** get_info-style height (next height / block count). */
+    tipHeight: number;
+    tipHash: string;
+    ids: string[];
+}
+
+export interface TxPoolAddHint {
+    id: string;
+    blob_size: number;
+    fee: number;
+}
+
 /**
  * PDC PUB frames are a single string: `topic-name:JSON` (split on first colon).
  * See PrivacyDataCoin-Project/PDC docs/ZMQ.md.
@@ -34,6 +48,49 @@ export function classifyZmqTopic(topic: string): ZmqTopic {
     return parseZmqFrame(`${topic}:{}`).kind;
 }
 
+/** Parse json-minimal-chain_main JSON into an optimistic tip hint. */
+export function parseChainMainHint(payload: string): ChainMainHint | null {
+    try {
+        const data = JSON.parse(payload);
+        const ids = Array.isArray(data?.ids)
+            ? data.ids.filter((id: unknown) => typeof id === "string" && id.length > 0)
+            : [];
+        const firstHeight = Number(data?.first_height);
+        if (!ids.length || !Number.isFinite(firstHeight) || firstHeight < 0) return null;
+        return {
+            firstHeight,
+            tipHeight: firstHeight + ids.length,
+            tipHash: ids[ids.length - 1],
+            ids,
+        };
+    } catch {
+        return null;
+    }
+}
+
+/** Parse json-minimal-txpool_add JSON array. */
+export function parseTxPoolAddHints(payload: string): TxPoolAddHint[] {
+    try {
+        const data = JSON.parse(payload);
+        if (!Array.isArray(data)) return [];
+        const out: TxPoolAddHint[] = [];
+        for (const item of data) {
+            const id = typeof item?.id === "string" ? item.id : "";
+            if (!id) continue;
+            const blob_size = Number(item?.blob_size);
+            const fee = Number(item?.fee);
+            out.push({
+                id,
+                blob_size: Number.isFinite(blob_size) ? blob_size : 0,
+                fee: Number.isFinite(fee) ? fee : 0,
+            });
+        }
+        return out;
+    } catch {
+        return [];
+    }
+}
+
 export const zmqEvents = new EventEmitter();
 
 export type ZmqDaemonHandlers = {
@@ -44,34 +101,39 @@ export type ZmqDaemonHandlers = {
 let stopRequested = false;
 let subscriberTask: Promise<void> | null = null;
 
-function debounceAsync(fn: () => void | Promise<void>, waitMs: number) {
+function debounceAsync<T>(fn: (arg: T) => void | Promise<void>, waitMs: number) {
     let timer: ReturnType<typeof setTimeout> | null = null;
     let running = false;
-    let pending = false;
+    let pending: T | undefined;
+    let hasPending = false;
+    let latest: T;
 
-    const run = async () => {
+    const run = async (arg: T) => {
         if (running) {
-            pending = true;
+            pending = arg;
+            hasPending = true;
             return;
         }
         running = true;
         try {
-            await fn();
+            await fn(arg);
         } finally {
             running = false;
-            if (pending) {
-                pending = false;
+            if (hasPending) {
+                hasPending = false;
+                const next = pending as T;
                 timer = setTimeout(() => {
-                    void run();
+                    void run(next);
                 }, waitMs);
             }
         }
     };
 
-    return () => {
+    return (arg: T) => {
+        latest = arg;
         if (timer) clearTimeout(timer);
         timer = setTimeout(() => {
-            void run();
+            void run(latest);
         }, waitMs);
     };
 }
@@ -95,12 +157,12 @@ export async function startZmqDaemonSubscriber(
     }
 
     stopRequested = false;
-    const debounceMs = options.debounceMs ?? 250;
-    const onChain = debounceAsync(async () => {
-        if (handlers.onChain) await handlers.onChain("");
+    const debounceMs = options.debounceMs ?? 50;
+    const onChain = debounceAsync(async (payload: string) => {
+        if (handlers.onChain) await handlers.onChain(payload);
     }, debounceMs);
-    const onTxPool = debounceAsync(async () => {
-        if (handlers.onTxPool) await handlers.onTxPool("");
+    const onTxPool = debounceAsync(async (payload: string) => {
+        if (handlers.onTxPool) await handlers.onTxPool(payload);
     }, debounceMs);
 
     subscriberTask = (async () => {
@@ -127,11 +189,11 @@ export async function startZmqDaemonSubscriber(
                     if (parsed.kind === "chain") {
                         log(`[zmq] recv chain topic=${parsed.topic}`);
                         zmqEvents.emit("chain", parsed.payload);
-                        onChain();
+                        onChain(parsed.payload);
                     } else if (parsed.kind === "txpool") {
                         log(`[zmq] recv txpool topic=${parsed.topic}`);
                         zmqEvents.emit("txpool", parsed.payload);
-                        onTxPool();
+                        onTxPool(parsed.payload);
                     } else {
                         log(`[zmq] recv ignored topic=${parsed.topic || "?"}`);
                     }

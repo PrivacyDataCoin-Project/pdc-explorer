@@ -81,7 +81,7 @@ ZMQ_PUB_ENDPOINT=tcp://127.0.0.1:19113
 ZMQ_RECONCILE_MS=60000
 ```
 
-The explorer subscribes to `json-minimal-chain_main` and `json-minimal-txpool_add`, wakes block/mempool sync on events, and keeps HTTP `get_info` as a slower reconcile (PUB is best-effort). Leave `ZMQ_PUB_ENDPOINT` empty to keep the previous 10s poll-only mode.
+The explorer subscribes to `json-minimal-chain_main` and `json-minimal-txpool_add`. On each event it first pushes an optimistic tip/mempool update over Socket.io from the PUB payload, then indexes full details via HTTP RPC in the background. HTTP `get_info` remains a slower reconcile (PUB is best-effort). Leave `ZMQ_PUB_ENDPOINT` empty to keep the previous 10s poll-only mode.
 
 ## Mempool (transaction pool) notes
 

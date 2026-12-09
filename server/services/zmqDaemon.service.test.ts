@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { classifyZmqTopic, parseZmqFrame } from "./zmqDaemon.service.ts";
+import {
+    classifyZmqTopic,
+    parseChainMainHint,
+    parseTxPoolAddHints,
+    parseZmqFrame,
+} from "./zmqDaemon.service.ts";
 
 describe("parseZmqFrame", () => {
     it("parses minimal chain_main topic and JSON payload", () => {
@@ -28,5 +33,41 @@ describe("parseZmqFrame", () => {
     it("handles missing colon as unknown", () => {
         const parsed = parseZmqFrame("not-a-frame");
         assert.equal(parsed.kind, "unknown");
+    });
+});
+
+describe("parseChainMainHint", () => {
+    it("maps first_height + ids to get_info-style tip height", () => {
+        const hint = parseChainMainHint(
+            JSON.stringify({
+                first_height: 103459,
+                first_prev_id: "aa",
+                ids: ["bb", "cc"],
+            })
+        );
+        assert.ok(hint);
+        assert.equal(hint.firstHeight, 103459);
+        assert.equal(hint.tipHeight, 103461);
+        assert.equal(hint.tipHash, "cc");
+        assert.equal(hint.ids.length, 2);
+    });
+
+    it("rejects empty ids", () => {
+        assert.equal(parseChainMainHint('{"first_height":1,"ids":[]}'), null);
+    });
+});
+
+describe("parseTxPoolAddHints", () => {
+    it("keeps id/size/fee rows", () => {
+        const rows = parseTxPoolAddHints(
+            JSON.stringify([
+                { id: "deadbeef", blob_size: 1200, fee: 1000000000 },
+                { id: "", blob_size: 1, fee: 1 },
+            ])
+        );
+        assert.equal(rows.length, 1);
+        assert.equal(rows[0].id, "deadbeef");
+        assert.equal(rows[0].blob_size, 1200);
+        assert.equal(rows[0].fee, 1000000000);
     });
 });

@@ -32,7 +32,11 @@ import { syncHistoricalPrice, syncLatestPrice } from "./services/pdcPrice.servic
 import PdcPrice from "./schemes/PdcPrice";
 import cron from "node-cron";
 import syncService from "./services/sync.service.ts";
-import { startZmqDaemonSubscriber } from "./services/zmqDaemon.service";
+import {
+    parseChainMainHint,
+    parseTxPoolAddHints,
+    startZmqDaemonSubscriber,
+} from "./services/zmqDaemon.service";
 import {
     blocksLimit,
     burnedPdcFromAtomic,
@@ -2336,14 +2340,34 @@ async function waitForDb() {
         return new Promise((resolve) => setTimeout(resolve, ms));
     };
 
-    /** One-shot wake from ZMQ PUB (or manual): refresh tip and sync if needed. */
-    const reconcileFromZmqChain = async () => {
+    /**
+     * Fast path: bump tip from PUB payload and push Socket.io immediately,
+     * then HTTP get_info + block/pool index in the background.
+     */
+    const reconcileFromZmqChain = async (payload: string) => {
         try {
+            const hint = parseChainMainHint(payload);
+            if (hint) {
+                const databaseHeight = Number(await Block.max("height")) || 0;
+                setBlockInfo({
+                    ...blockInfo,
+                    height: hint.tipHeight,
+                    database_height: databaseHeight,
+                    daemon_network_state: blockInfo.daemon_network_state ?? 2,
+                });
+                setState({
+                    ...state,
+                    explorer_status: "online",
+                });
+                log(`[zmq] optimistic tip=${hint.tipHeight} hash=${hint.tipHash.slice(0, 12)}…`);
+                await emitSocketInfo();
+            }
+
             const response = await get_info();
             const result = response.data?.result;
             if (!result?.height) return;
 
-            const databaseHeight = await Block.max("height") || 0;
+            const databaseHeight = Number(await Block.max("height")) || 0;
             setBlockInfo({
                 ...result,
                 database_height: databaseHeight,
@@ -2366,17 +2390,41 @@ async function waitForDb() {
                 });
                 await syncBlocks();
             }
+            if (!state.statusSyncPool) {
+                await syncPool();
+            }
             await emitSocketInfo();
         } catch (error) {
             log(`[zmq] chain wake ERROR: ${error instanceof Error ? error.message : String(error)}`);
         }
     };
 
-    const reconcileFromZmqTxPool = async () => {
+    /**
+     * Fast path: upsert mempool rows from PUB (id/size/fee) and emit UI update
+     * without waiting for get_all_pool_tx_list. Full pool reconcile stays on
+     * chain wake / HTTP timer (needed for removals).
+     */
+    const reconcileFromZmqTxPool = async (payload: string) => {
         try {
-            if (state.statusSyncPool) return;
-            log("[zmq] txpool wake: sync pool");
-            await syncPool();
+            const hints = parseTxPoolAddHints(payload);
+            if (!hints.length) return;
+
+            const now = Date.now();
+            const rows = hints.map((hint) => ({
+                tx_id: hint.id,
+                blob_size: hint.blob_size,
+                fee: hint.fee,
+                timestamp: now,
+            }));
+            await sequelize.transaction(async (transaction) => {
+                await Pool.bulkCreate(rows, { transaction, ignoreDuplicates: true });
+            });
+            const poolCount = await Pool.count();
+            setState({
+                ...state,
+                countTrPoolServer: Math.max(state.countTrPoolServer || 0, poolCount),
+            });
+            log(`[zmq] optimistic pool +${rows.length} (db=${poolCount})`);
             io.emit("get_transaction_pool_info", JSON.stringify(await getTxPoolDetails(0)));
         } catch (error) {
             log(`[zmq] txpool wake ERROR: ${error instanceof Error ? error.message : String(error)}`);
@@ -2420,11 +2468,15 @@ async function waitForDb() {
             })
 
             if (config.zmq_pub_endpoint) {
-                await startZmqDaemonSubscriber(config.zmq_pub_endpoint, {
-                    onChain: reconcileFromZmqChain,
-                    onTxPool: reconcileFromZmqTxPool,
-                });
-                log(`[zmq] enabled; HTTP reconcile every ${config.zmq_reconcile_ms}ms`);
+                await startZmqDaemonSubscriber(
+                    config.zmq_pub_endpoint,
+                    {
+                        onChain: reconcileFromZmqChain,
+                        onTxPool: reconcileFromZmqTxPool,
+                    },
+                    { debounceMs: 50 }
+                );
+                log(`[zmq] enabled (optimistic tip/pool); HTTP reconcile every ${config.zmq_reconcile_ms}ms`);
             } else {
                 log("[zmq] disabled; HTTP poll every 10s");
             }
