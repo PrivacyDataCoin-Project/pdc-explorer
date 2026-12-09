@@ -119,17 +119,21 @@ export async function startZmqDaemonSubscriber(
                 for await (const frames of sock) {
                     if (stopRequested) break;
                     // PDC publishes a single frame: `topic:JSON` (docs/ZMQ.md).
-                    const frame = frames[0] ?? frames;
-                    const raw = Buffer.isBuffer(frame)
-                        ? frame.toString("utf8")
-                        : Buffer.from(frame as Uint8Array).toString("utf8");
+                    const parts = Array.isArray(frames) ? frames : [frames];
+                    const raw = parts
+                        .map((part) => Buffer.from(part as Uint8Array).toString("utf8"))
+                        .join("");
                     const parsed = parseZmqFrame(raw);
                     if (parsed.kind === "chain") {
+                        log(`[zmq] recv chain topic=${parsed.topic}`);
                         zmqEvents.emit("chain", parsed.payload);
                         onChain();
                     } else if (parsed.kind === "txpool") {
+                        log(`[zmq] recv txpool topic=${parsed.topic}`);
                         zmqEvents.emit("txpool", parsed.payload);
                         onTxPool();
+                    } else {
+                        log(`[zmq] recv ignored topic=${parsed.topic || "?"}`);
                     }
                 }
             } catch (error) {
