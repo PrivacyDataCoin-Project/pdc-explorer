@@ -54,6 +54,12 @@ function API() {
             example: "/api/get_blocks_details/{:offset}/{:count}",
             json: examples.get_blocks_details
         },
+        {
+            title: "Request the latest blocks (count defaults to 10)",
+            method: { text: "get_last_blocks" },
+            example: "/api/get_last_blocks  or  /api/get_last_blocks/{:count}",
+            json: examples.get_last_blocks
+        },
         { 
             title: "Request a given block by hash", 
             method: { text: "get_main_block_details", link: "https://github.com/PrivacyDataCoin-Project/PDC" }, 

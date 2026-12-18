@@ -9,6 +9,7 @@ import Pool from "../schemes/Pool";
 import { io } from "../server";
 import { blockInfo, lastBlock, state } from "./states";
 import { Socket } from "socket.io";
+import { lastBlocksStart } from "../../src/utils/pure";
 
 interface getBlocksDetailsParams {
     start: number;
@@ -28,6 +29,31 @@ function mapDaemonBlockDetails(block: any) {
         tx_id: block.id,
         type: String(block.type),
     };
+}
+
+/** Tip height from indexer or daemon getinfo (daemon height is last+1). */
+export async function resolveLastBlockHeight(): Promise<number> {
+    const indexed = Number(lastBlock?.height);
+    const daemonHeight = Number(blockInfo?.height);
+    const daemonLast = Number.isFinite(daemonHeight) && daemonHeight > 0 ? daemonHeight - 1 : -1;
+    let tip = Math.max(Number.isFinite(indexed) ? indexed : -1, daemonLast);
+
+    if (tip < 0) {
+        const row = await Block.findOne({
+            attributes: ["height"],
+            order: [["height", "DESC"]],
+        });
+        tip = row?.height ?? -1;
+    }
+
+    return tip;
+}
+
+export async function getLastBlocks(count: number) {
+    const tip = await resolveLastBlockHeight();
+    if (tip < 0) return [];
+    const start = lastBlocksStart(tip, count);
+    return getBlocksDetails({ start, count });
 }
 
 export async function getBlocksDetails(params: getBlocksDetailsParams) {

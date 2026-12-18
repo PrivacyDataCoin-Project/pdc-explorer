@@ -129,6 +129,22 @@ const examples = {
             status: 'OK'
         }
     },
+    get_last_blocks: [
+        {
+            height: 103539,
+            timestamp: 1796858239,
+            tr_count: 1,
+            tx_id: "71aa38305a4a18f394f4262748e86e25b759031e8c094417e145fc4422e2cc45",
+            type: "0"
+        },
+        {
+            height: 103538,
+            timestamp: 1796858225,
+            tr_count: 1,
+            tx_id: "248fc2183ed072c8ac2374284bb4085c404c24be4e89fc07d9e4a333914c4a7a",
+            type: "1"
+        }
+    ],
     get_blocks_details: {
         id: 0,
         jsonrpc: '2.0',

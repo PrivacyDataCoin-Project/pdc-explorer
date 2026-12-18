@@ -68,6 +68,27 @@ export function blocksLimit(value: unknown): number {
     return clampInt(value, 5, 1, 100);
 }
 
+/** Default page size for GET /api/get_last_blocks. */
+export const LAST_BLOCKS_DEFAULT_COUNT = 10;
+
+/**
+ * Parse count for /api/get_last_blocks. Missing input defaults to 10.
+ * Invalid or non-positive values fall back to the default; oversized values cap at maxCount.
+ */
+export function lastBlocksCount(value: unknown, maxCount: number): number {
+    const cap = Number.isFinite(maxCount) && maxCount > 0 ? Math.trunc(maxCount) : 1000;
+    const fallback = Math.min(LAST_BLOCKS_DEFAULT_COUNT, cap);
+    if (value === undefined || value === null || value === "") return fallback;
+    return clampInt(value, fallback, 1, cap);
+}
+
+/** Inclusive start height for the last `count` blocks ending at `lastHeight`. */
+export function lastBlocksStart(lastHeight: number, count: number): number {
+    if (!Number.isFinite(lastHeight) || lastHeight < 0) return 0;
+    const size = Number.isFinite(count) && count > 0 ? Math.trunc(count) : LAST_BLOCKS_DEFAULT_COUNT;
+    return Math.max(0, Math.trunc(lastHeight) - size + 1);
+}
+
 export function escapeLike(value: string): string {
     return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }

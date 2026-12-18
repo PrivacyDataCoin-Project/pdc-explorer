@@ -9,7 +9,7 @@ import initDB from "./database/initdb";
 import sequelize from "./database/sequelize";
 import { log, config, PDC_ASSET_ID, parseComment, parseTrackingKey, decodeString, nativeCoinAsset } from "./utils/utils";
 import { blockInfo, lastBlock, setLastBlock, state, setState, setBlockInfo, PriceData, readDaemonVersion } from "./utils/states";
-import { emitSocketInfo, getBlocksDetails, getMainBlockDetails, getTxPoolDetails, getVisibilityInfo } from "./utils/methods";
+import { emitSocketInfo, getBlocksDetails, getLastBlocks, getMainBlockDetails, getTxPoolDetails, getVisibilityInfo } from "./utils/methods";
 import AltBlock from "./schemes/AltBlock";
 import Transaction from "./schemes/Transaction";
 import OutInfo, { IOutInfo } from "./schemes/OutInfo";
@@ -39,6 +39,7 @@ import {
 } from "./services/zmqDaemon.service";
 import {
     blocksLimit,
+    lastBlocksCount,
     burnedPdcFromAtomic,
     escapeLike,
     formatTotalCoinsDisplay,
@@ -1295,6 +1296,20 @@ async function waitForDb() {
         })
     );
 
+    const sendLastBlocks = exceptionHandler(async (req, res) => {
+        try {
+            const rawCount = req.params.count ?? req.query.count;
+            const count = lastBlocksCount(rawCount, config.maxDaemonRequestCount);
+            const result = await getLastBlocks(count);
+            res.json(result);
+        } catch (error: any) {
+            console.log(error);
+            res.status(500).json({ error: error.message });
+        }
+    });
+
+    app.get('/api/get_last_blocks', sendLastBlocks);
+    app.get('/api/get_last_blocks/:count', sendLastBlocks);
 
     app.get('/api/get_asset_details/:asset_id', exceptionHandler(async (req, res) => {
         const { asset_id } = req.params;

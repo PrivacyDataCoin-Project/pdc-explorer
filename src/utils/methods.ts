@@ -28,6 +28,11 @@ class Fetch {
         return await fetch(this.proxyPath + `/get_blocks_details/${page}/${blocksAmount}`).then(res => res.json());
     }
 
+    static async getLastBlocks(count?: number) {
+        const path = count == null ? "/get_last_blocks" : `/get_last_blocks/${count}`;
+        return await fetch(this.proxyPath + path).then(res => res.json());
+    }
+
     static async getVisibilityInfo() {
         return await fetch(this.proxyPath + `/get_visibility_info`).then(res => res.json());
     }

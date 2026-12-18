@@ -3,6 +3,8 @@ import { describe, it } from "node:test";
 import {
     assertPostgresIdent,
     blocksLimit,
+    lastBlocksCount,
+    lastBlocksStart,
     burnedPdcFromAtomic,
     escapeLike,
     formatTotalCoinsDisplay,
@@ -85,6 +87,24 @@ describe("recent outs limit", () => {
         assert.equal(blocksLimit("100000"), 100);
         assert.equal(blocksLimit(0), 1);
         assert.equal(blocksLimit("nope"), 5);
+    });
+});
+
+describe("last blocks range", () => {
+    it("defaults count to 10 and caps at the daemon request limit", () => {
+        assert.equal(lastBlocksCount(undefined, 1000), 10);
+        assert.equal(lastBlocksCount("", 1000), 10);
+        assert.equal(lastBlocksCount("20", 1000), 20);
+        assert.equal(lastBlocksCount("nope", 1000), 10);
+        assert.equal(lastBlocksCount(0, 1000), 1);
+        assert.equal(lastBlocksCount("5000", 1000), 1000);
+    });
+
+    it("starts at the tip minus count plus one, clamped at genesis", () => {
+        assert.equal(lastBlocksStart(103539, 10), 103530);
+        assert.equal(lastBlocksStart(5, 10), 0);
+        assert.equal(lastBlocksStart(0, 10), 0);
+        assert.equal(lastBlocksStart(-1, 10), 0);
     });
 });
 
