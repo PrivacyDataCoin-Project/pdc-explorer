@@ -33,7 +33,7 @@ The native asset id is the Zarcanum point `crypto::c_point_H`:
 
 ## Requirements
 
-- Node.js 20 or newer
+- Node.js 20.9 or newer
 - PostgreSQL
 
 ## Clone and configure
@@ -71,6 +71,12 @@ Open `http://127.0.0.1:3000`.
 `NET_MODE=TEST` switches the UI into testnet mode. Point `API` at the testnet daemon RPC (`19111` in `currency_config.h`). Set `NEXT_PUBLIC_MAINNET_EXPLORER` and `NEXT_PUBLIC_TESTNET_EXPLORER` when both explorers are deployed; the header shows the switch only then.
 
 PDC/ETH spot prices come from Trade/oracle `GET {TRADE_API_URL}/prices/usd` (never MEXC). Asset whitelist, trade, and Matrix URLs are optional and are not called when empty.
+
+## Tests
+
+Run `npm ci`, `npm run lint`, `npm test`, `npm run build`, and `npm run test:smoke`. GitHub Actions runs the same checks for pull requests and pushes; these tests do not require PostgreSQL or a daemon.
+
+Sequelize 6 uses a scoped `uuid` override for the patched 11.x release. Recheck UUID generation and transaction compatibility when upgrading Sequelize or removing the override.
 
 ## ZeroMQ (optional, with PDC `dev` daemon)
 
