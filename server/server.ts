@@ -53,7 +53,7 @@ import {
 // @ts-ignore
 const __dirname = import.meta.dirname;
 const dev = process.env.NODE_ENV !== 'production';
-const nextApp = next({ dev });
+const nextApp = next({ dev, webpack: true });
 
 const handle = nextApp.getRequestHandler();
 

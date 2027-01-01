@@ -25,7 +25,7 @@
     "http-proxy-middleware": "^2.0.12",
     "leaflet": "^1.9.4",
     "nanoid": "^5.1.16",
-    "next": "^15.5.29",
+    "next": "^16.5.3",
     "node-cron": "^4.2.1",
     "node-fetch": "^3.3.2",
     "pg": "^8.13.0",
@@ -36,16 +36,17 @@
     "sequelize": "^6.37.3",
     "socket.io": "^4.8.4",
     "socket.io-client": "^4.8.4",
-    "typescript": "^4.9.5",
+    "typescript": "^5.9.3",
     "web-vitals": "^2.1.4",
     "zeromq": "^6.8.0"
   },
   "scripts": {
-    "client": "next dev",
-    "build": "next build",
+    "client": "next dev --webpack",
+    "build": "next build --webpack",
+    "lint": "eslint src --ext .js,.jsx,.ts,.tsx",
     "dev": "npx nodemon --exec tsx ./server/server.ts",
     "start": "cross-env NODE_ENV=production NODE_OPTIONS='--max-old-space-size=8192' tsx ./server/server.ts",
-    "test": "tsx --test src/utils/pure.test.ts server/exceptionHandler.test.ts server/services/zmqDaemon.service.test.ts server/utils/daemonBlockDetails.test.ts",
+    "test": "tsx --test src/utils/pure.test.ts server/exceptionHandler.test.ts server/services/zmqDaemon.service.test.ts server/utils/daemonBlockDetails.test.ts server/utils/sequelizeUuid.test.ts tests/svg-component-loader.test.mjs",
     "test:smoke": "node --test tests/production-smoke.test.mjs"
   },
   "eslintConfig": {
@@ -66,13 +67,21 @@
     ]
   },
   "devDependencies": {
+    "@babel/core": "^7.29.21",
     "@babel/plugin-proposal-private-property-in-object": "^7.21.11",
-    "@svgr/webpack": "5.5.0",
+    "@babel/plugin-transform-react-jsx": "^7.27.1",
+    "@svgr/core": "8.1.0",
+    "@svgr/plugin-jsx": "8.1.0",
     "@types/leaflet": "^1.9.20",
     "@types/node-cron": "^3.0.11",
     "eslint": "^8.57.1",
     "eslint-config-react-app": "7.0.1",
     "nodemon": "^3.1.7",
     "tsx": "^4.19.4"
+  },
+  "overrides": {
+    "sequelize": {
+      "uuid": "^11.1.1"
+    }
   }
 }
