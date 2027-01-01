@@ -72,6 +72,10 @@ Open `http://127.0.0.1:3000`.
 
 PDC/ETH spot prices come from Trade/oracle `GET {TRADE_API_URL}/prices/usd` (never MEXC). Asset whitelist, trade, and Matrix URLs are optional and are not called when empty.
 
+## Tests
+
+Run `npm ci`, `npm test`, `npm run build`, and `npm run test:smoke`. GitHub Actions runs the same checks for pull requests and pushes; these tests do not require PostgreSQL or a daemon.
+
 ## ZeroMQ (optional, with PDC `dev` daemon)
 
 When `pdcd` is built with `-DENABLE_ZMQ=ON` and started with `--zmq-pub tcp://127.0.0.1:19113`, set:
